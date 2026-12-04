@@ -162,6 +162,6 @@ The local WebAuthn RP ID is `localhost`; production uses `approve.taiyang.eu.org
 
 ## Workers Builds
 
-This package is intentionally outside the repository's npm workspaces. For Workers Builds, connect the repository and set the project root directory to `apps/desktop/ssh-approval-worker`. Set the branch to `ssh-approval-worker`; use a watch path of `apps/desktop/ssh-approval-worker/**` so changes elsewhere in the monorepo do not trigger a build. Use the build command `npm ci && npm run types && npm run typecheck` and the deploy command `npx wrangler deploy`.
+This package is intentionally outside the repository's npm workspaces. For Workers Builds, connect the repository and set the project root directory to `apps/desktop/ssh-approval-worker`. Set the branch to `ssh-approval-worker`; use a watch path of `apps/desktop/ssh-approval-worker/**` so changes elsewhere in the monorepo do not trigger a build. Use the build command `npm ci && npm run types && npm run typecheck` and the deploy command `npx wrangler deploy`. Preview builds are off because the Worker disables preview URLs. Each push to `ssh-approval-worker` that touches this folder deploys to `approve.taiyang.eu.org`.
 
 <!-- Workers Builds root directory: apps/desktop/ssh-approval-worker; watch path: apps/desktop/ssh-approval-worker/** -->
