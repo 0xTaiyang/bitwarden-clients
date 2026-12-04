@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>SSH approval</title>
+    <link rel="stylesheet" href="/assets/approval.css" />
+    <script src="/assets/approval.js" defer></script>
+  </head>
+  <body>
+    <main class="card" aria-labelledby="page-title">
+      <div class="brand-mark" aria-hidden="true">B</div>
+      <p class="eyebrow">Bitwarden SSH approval</p>
+      <h1 id="page-title">Review this request</h1>
+      <p class="warning">
+        This page does not show which app or SSH key is requesting approval. Approve only if you
+        just started an SSH action on your Mac.
+      </p>
+      <p id="mode-copy" class="mode-copy">Checking the request…</p>
+      <div class="actions">
+        <button id="approve" type="button" disabled>Continue</button>
+        <button id="deny" class="secondary" type="button" disabled>Deny</button>
+      </div>
+      <p id="status" class="status" role="status" aria-live="polite">
+        Keep this page open until you finish.
+      </p>
+    </main>
+  </body>
+</html>

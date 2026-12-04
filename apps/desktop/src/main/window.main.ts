@@ -283,6 +283,23 @@ export class WindowMain {
         return false;
       }
     });
+    ipcMain.handle("window-pair-ssh-approval-iphone", async (event, barkUrl: string) => {
+      if (event.sender.id !== this.win?.webContents.id || !isMac()) {
+        return null;
+      }
+      try {
+        return await this.remoteSshApproval.pairIPhone(barkUrl);
+      } catch {
+        this.logService.warning("SSH iPhone pairing failed");
+        return null;
+      }
+    });
+    ipcMain.handle("window-confirm-ssh-approval-pairing", async (event, fingerprint: string) => {
+      if (event.sender.id !== this.win?.webContents.id || !isMac()) {
+        return false;
+      }
+      return this.remoteSshApproval.confirmPairing(fingerprint);
+    });
     ipcMain.handle("window-get-ssh-approval-request", (event) => {
       return this.pendingSshApprovals.get(event.sender.id)?.request ?? null;
     });

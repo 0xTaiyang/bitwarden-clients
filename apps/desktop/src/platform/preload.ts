@@ -147,6 +147,10 @@ export default {
   cancelSshApprovalWindows: (): Promise<void> => ipcRenderer.invoke("window-cancel-ssh-approvals"),
   testSshBarkNotification: (barkUrl: string): Promise<boolean> =>
     ipcRenderer.invoke("window-test-ssh-bark", barkUrl),
+  pairSshApprovalIPhone: (barkUrl: string): Promise<string | null> =>
+    ipcRenderer.invoke("window-pair-ssh-approval-iphone", barkUrl),
+  confirmSshApprovalPairing: (fingerprint: string): Promise<boolean> =>
+    ipcRenderer.invoke("window-confirm-ssh-approval-pairing", fingerprint),
   getSshApprovalWindowRequest: (): Promise<SshApprovalPrompt | null> =>
     ipcRenderer.invoke("window-get-ssh-approval-request"),
   answerSshApprovalWindow: (approved: boolean): Promise<void> =>

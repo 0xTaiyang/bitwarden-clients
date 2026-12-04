@@ -763,7 +763,7 @@
     "message": "Bark notification URL"
   },
   "sshAgentBarkUrlDesc": {
-    "message": "Saved on this Mac when you leave the field; clear to disable Bark. Approval links use http://taiyang-air.sgponte:52763 through Surge Ponte and expire with the SSH request (up to 59 seconds). Your vault must be unlocked."
+    "message": "Saved on this Mac when you leave the field; clear to disable Bark. When an iPhone is paired, approval runs through the Worker and shows no app or key details. Only approve if you just initiated SSH on your Mac. Unpaired links use http://taiyang-air.sgponte:52763 through Surge Ponte. Requests expire with the SSH request (up to 59 seconds); your vault must be unlocked."
   },
   "sshAgentBarkTest": {
     "message": "Send Bark connection test"
@@ -779,6 +779,21 @@
   },
   "sshAgentBarkTestFailed": {
     "message": "Could not send the notification. Check the Bark URL, network connection, and availability of port 52763."
+  },
+  "sshAgentPairIPhone": {
+    "message": "Pair iPhone for remote SSH approval"
+  },
+  "sshAgentPairFingerprint": {
+    "message": "Review the passkey fingerprint. Pairing trusts the Worker page for this one-time setup; this check does not protect against a compromised Worker. Later SSH approvals are verified on this Mac against the saved public key."
+  },
+  "sshAgentPairConfirm": {
+    "message": "Save paired passkey"
+  },
+  "sshAgentPairSuccess": {
+    "message": "iPhone paired for remote SSH approval."
+  },
+  "sshAgentPairFailed": {
+    "message": "Could not pair the iPhone. Try again."
   },
   "sshAgentBarkUrlInvalid": {
     "message": "Enter an HTTPS Bark URL containing your device key, without spaces, a fragment, or embedded login credentials."

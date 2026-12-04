@@ -279,6 +279,48 @@
           @if (barkTestResult) {
             <p aria-live="polite">{{ barkTestResult }}</p>
           }
+          @if (isMac) {
+            <button
+              id="settings-ssh-agent_button-pair-iphone"
+              type="button"
+              bitButton
+              buttonType="secondary"
+              [disabled]="
+                pairingSshApproval ||
+                form.controls.sshAgentBarkUrl.invalid ||
+                !form.controls.sshAgentBarkUrl.value
+              "
+              (click)="pairIPhoneForSshApproval()"
+            >
+              {{ "sshAgentPairIPhone" | i18n }}
+            </button>
+            @if (sshApprovalPairFingerprint) {
+              <p aria-live="polite">
+                {{ "sshAgentPairFingerprint" | i18n }}: {{ sshApprovalPairFingerprint }}
+              </p>
+              <button
+                id="settings-ssh-agent_button-confirm-pairing"
+                type="button"
+                bitButton
+                buttonType="primary"
+                (click)="confirmSshApprovalPairing(true)"
+              >
+                {{ "sshAgentPairConfirm" | i18n }}
+              </button>
+              <button
+                id="settings-ssh-agent_button-cancel-pairing"
+                type="button"
+                bitButton
+                buttonType="secondary"
+                (click)="confirmSshApprovalPairing(false)"
+              >
+                {{ "cancel" | i18n }}
+              </button>
+            }
+            @if (sshApprovalPairResult) {
+              <p aria-live="polite">{{ sshApprovalPairResult }}</p>
+            }
+          }
         }
 
         @if (!isLinux) {

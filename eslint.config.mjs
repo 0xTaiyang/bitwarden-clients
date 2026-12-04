@@ -915,6 +915,8 @@ export default tseslint.config(
       "apps/browser/webpack/manifest.js",
 
       "apps/desktop/desktop_native",
+      "apps/desktop/dist-*/",
+      "apps/desktop/ssh-approval-worker/",
 
       "apps/web/config.js",
       "apps/web/scripts/*.js",

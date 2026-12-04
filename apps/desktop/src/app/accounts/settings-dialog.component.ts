@@ -191,6 +191,9 @@ export class SettingsDialogComponent implements OnInit {
   protected readonly refreshTimeoutSettings$ = new BehaviorSubject<void>(undefined);
   protected testingBark = false;
   protected barkTestResult = "";
+  protected pairingSshApproval = false;
+  protected sshApprovalPairFingerprint = "";
+  protected sshApprovalPairResult = "";
 
   protected readonly form = this.formBuilder.group({
     // Security
@@ -793,6 +796,43 @@ export class SettingsDialogComponent implements OnInit {
       this.barkTestResult = this.i18nService.t("sshAgentBarkTestFailed");
     } finally {
       this.testingBark = false;
+    }
+  }
+
+  protected async pairIPhoneForSshApproval() {
+    const control = this.form.controls.sshAgentBarkUrl;
+    if (control.invalid || !control.value.trim() || this.pairingSshApproval) {
+      return;
+    }
+    this.pairingSshApproval = true;
+    this.sshApprovalPairFingerprint = "";
+    this.sshApprovalPairResult = "";
+    try {
+      await this.desktopAutofillSettingsService.setSshAgentBarkUrl(control.value);
+      const fingerprint = await ipc.platform.pairSshApprovalIPhone(control.value);
+      if (fingerprint == null) {
+        this.sshApprovalPairResult = this.i18nService.t("sshAgentPairFailed");
+      } else {
+        this.sshApprovalPairFingerprint = fingerprint;
+      }
+    } catch {
+      this.sshApprovalPairResult = this.i18nService.t("sshAgentPairFailed");
+    } finally {
+      this.pairingSshApproval = false;
+    }
+  }
+
+  protected async confirmSshApprovalPairing(confirmed: boolean) {
+    const fingerprint = confirmed ? this.sshApprovalPairFingerprint : "";
+    try {
+      const saved = await ipc.platform.confirmSshApprovalPairing(fingerprint);
+      this.sshApprovalPairResult = this.i18nService.t(
+        saved ? "sshAgentPairSuccess" : "sshAgentPairFailed",
+      );
+    } catch {
+      this.sshApprovalPairResult = this.i18nService.t("sshAgentPairFailed");
+    } finally {
+      this.sshApprovalPairFingerprint = "";
     }
   }
 

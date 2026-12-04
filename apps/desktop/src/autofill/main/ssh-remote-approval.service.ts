@@ -1,14 +1,28 @@
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer, IncomingMessage, Server, ServerResponse } from "node:http";
 
 import { net } from "electron";
 
 import { SshApprovalPrompt } from "../models/ssh-approval-prompt";
 
+import {
+  SSH_APPROVAL_ORIGIN as WEBAUTHN_ORIGIN,
+  SshApprovalCredential,
+  verifySshApprovalAssertion,
+  verifySshApprovalPair,
+} from "./ssh-approval-webauthn";
+import {
+  SshApprovalWorkerClient,
+  SshApprovalDevice,
+  SshApprovalWorkerRequest,
+} from "./ssh-approval-worker-client";
 import { sshRemoteApprovalPage } from "./ssh-remote-approval-page";
 
 export const SSH_APPROVAL_PORT = 52763;
 export const SSH_APPROVAL_ORIGIN = `http://taiyang-air.sgponte:${SSH_APPROVAL_PORT}`;
+const workerRequestLifetimeMs = 110_000;
+const candidateLifetimeMs = 60_000;
+const maximumPollFailures = 3;
 
 interface PendingRemoteApproval {
   token: string;
@@ -17,15 +31,29 @@ interface PendingRemoteApproval {
   isCurrent: () => boolean;
 }
 
-/** Loopback-only HTTP is carried to the phone by the encrypted Surge Ponte connection. */
+interface PairCandidate {
+  credential: SshApprovalCredential;
+  fingerprint: string;
+  expiresAt: number;
+}
+
+/**
+ * Uses the local Ponte listener until an iPhone credential is paired. Worker results are always
+ * verified by this process before they can approve an SSH operation.
+ */
 export class SshRemoteApprovalService {
   private server?: Server;
   private starting?: Promise<void>;
   private pending?: PendingRemoteApproval;
+  private cancelWorkerRequest?: () => void;
+  private pairCandidate?: PairCandidate;
+  private pairAbortController?: AbortController;
+  private pairing = false;
 
   constructor(
     private readonly port = SSH_APPROVAL_PORT,
     private readonly origin = SSH_APPROVAL_ORIGIN,
+    private readonly worker = new SshApprovalWorkerClient(),
   ) {}
 
   async notify(
@@ -34,8 +62,16 @@ export class SshRemoteApprovalService {
     finish: (approved: boolean) => void,
     isCurrent: () => boolean,
   ): Promise<() => void> {
-    await this.start();
     if (!isCurrent() || request.expiresAt == null || request.expiresAt <= Date.now()) {
+      return () => {};
+    }
+    const credential = await this.worker.getCredential();
+    if (credential != null) {
+      return this.notifyThroughWorker(barkUrl, request, credential, finish, isCurrent);
+    }
+
+    await this.start();
+    if (!isCurrent() || request.expiresAt <= Date.now()) {
       return () => {};
     }
     const token = randomBytes(32).toString("hex");
@@ -63,6 +99,109 @@ export class SshRemoteApprovalService {
     return cancel;
   }
 
+  async pairIPhone(barkUrl: string): Promise<string> {
+    if (this.pairing) {
+      throw new Error("SSH approval pairing is already in progress");
+    }
+    this.pairing = true;
+    this.pairCandidate = undefined;
+    let device: SshApprovalDevice | undefined;
+    let workerRequest: SshApprovalWorkerRequest | undefined;
+    const controller = new AbortController();
+    this.pairAbortController = controller;
+    let requestCancelled = false;
+    try {
+      device = await this.worker.getDevice();
+      workerRequest = await this.worker.createRequest(
+        device,
+        "pair",
+        undefined,
+        Date.now() + workerRequestLifetimeMs,
+      );
+      const link = `${WEBAUTHN_ORIGIN}/r/${encodeURIComponent(workerRequest.requestId)}#token=${workerRequest.token}`;
+      await this.push(barkUrl, "Pair SSH approval", "Confirm this pairing on your iPhone.", link);
+      const deadline = Date.now() + workerRequestLifetimeMs;
+      let failures = 0;
+      while (Date.now() < deadline && !controller.signal.aborted) {
+        let result;
+        try {
+          result = await this.worker.getResult(device, workerRequest.requestId, controller.signal);
+          failures = 0;
+        } catch {
+          failures += 1;
+          if (failures >= maximumPollFailures) {
+            throw new Error("SSH pairing result unavailable");
+          }
+          if (!(await delayUntilNextPoll(controller.signal))) {
+            break;
+          }
+          continue;
+        }
+        if (result.status === "answered") {
+          if (result.registration == null || result.assertion == null) {
+            throw new Error("Invalid SSH pairing response");
+          }
+          const credential = verifySshApprovalPair(
+            result.registration,
+            result.assertion,
+            workerRequest.challenge,
+            workerRequest.pairAssertionChallenge!,
+          );
+          const publicKey = Buffer.from(credential.publicKey, "base64url");
+          const fingerprint = `SHA-256:${createHash("sha256").update(publicKey).digest("hex")}`;
+          this.pairCandidate = {
+            credential,
+            fingerprint,
+            expiresAt: Date.now() + candidateLifetimeMs,
+          };
+          requestCancelled = true;
+          return fingerprint;
+        }
+        if (
+          result.status === "denied" ||
+          result.status === "expired" ||
+          result.status === "cancelled"
+        ) {
+          throw new Error("SSH iPhone pairing was not completed");
+        }
+        if (!(await delayUntilNextPoll(controller.signal))) {
+          break;
+        }
+      }
+      throw new Error("SSH iPhone pairing timed out");
+    } catch {
+      throw new Error("Could not pair iPhone for SSH approval");
+    } finally {
+      controller.abort();
+      if (this.pairAbortController === controller) {
+        this.pairAbortController = undefined;
+      }
+      if (!requestCancelled && device != null && workerRequest != null) {
+        void this.worker.cancelRequest(device, workerRequest.requestId).catch(() => {});
+      }
+      this.pairing = false;
+    }
+  }
+
+  async confirmPairing(fingerprint: string): Promise<boolean> {
+    const candidate = this.pairCandidate;
+    this.pairCandidate = undefined;
+    if (
+      typeof fingerprint !== "string" ||
+      candidate == null ||
+      candidate.expiresAt <= Date.now() ||
+      candidate.fingerprint !== fingerprint
+    ) {
+      return false;
+    }
+    try {
+      await this.worker.saveCredential(candidate.credential);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   async test(barkUrl: string): Promise<void> {
     await this.start();
     await this.push(
@@ -75,6 +214,11 @@ export class SshRemoteApprovalService {
 
   cancel(): void {
     this.pending = undefined;
+    this.cancelWorkerRequest?.();
+    this.cancelWorkerRequest = undefined;
+    this.pairAbortController?.abort();
+    this.pairAbortController = undefined;
+    this.pairCandidate = undefined;
   }
 
   async close(): Promise<void> {
@@ -85,6 +229,133 @@ export class SshRemoteApprovalService {
     if (server) {
       server.closeAllConnections();
       await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  }
+
+  private async notifyThroughWorker(
+    barkUrl: string,
+    request: SshApprovalPrompt,
+    credential: SshApprovalCredential,
+    finish: (approved: boolean) => void,
+    isCurrent: () => boolean,
+  ): Promise<() => void> {
+    const device = await this.worker.getDevice();
+    if (!isCurrent() || request.expiresAt == null || request.expiresAt <= Date.now()) {
+      return () => {};
+    }
+    const workerRequest = await this.worker.createRequest(
+      device,
+      "approve",
+      credential.credentialId,
+      request.expiresAt,
+    );
+    if (!isCurrent() || request.expiresAt <= Date.now()) {
+      void this.worker.cancelRequest(device, workerRequest.requestId).catch(() => {});
+      return () => {};
+    }
+    const controller = new AbortController();
+    let stopped = false;
+    const cancel = () => {
+      if (stopped) {
+        return;
+      }
+      stopped = true;
+      controller.abort();
+      if (this.cancelWorkerRequest === cancel) {
+        this.cancelWorkerRequest = undefined;
+      }
+      void this.worker.cancelRequest(device, workerRequest.requestId).catch(() => {});
+    };
+    this.cancelWorkerRequest?.();
+    this.cancelWorkerRequest = cancel;
+    const link = `${WEBAUTHN_ORIGIN}/r/${encodeURIComponent(workerRequest.requestId)}#token=${workerRequest.token}`;
+    try {
+      await this.push(
+        barkUrl,
+        "SSH approval requested",
+        "Only approve if you just initiated SSH on your Mac. This request does not show the app or key.",
+        link,
+      );
+    } catch {
+      cancel();
+      throw new Error("Bark notification could not be delivered");
+    }
+    if (!isCurrent() || request.expiresAt <= Date.now()) {
+      cancel();
+      return cancel;
+    }
+    void this.pollApproval(
+      device,
+      workerRequest,
+      credential,
+      request.expiresAt,
+      controller,
+      () => !stopped && isCurrent(),
+      finish,
+      cancel,
+    );
+    return cancel;
+  }
+
+  private async pollApproval(
+    device: SshApprovalDevice,
+    request: SshApprovalWorkerRequest,
+    credential: SshApprovalCredential,
+    expiresAt: number,
+    controller: AbortController,
+    isCurrent: () => boolean,
+    finish: (approved: boolean) => void,
+    cancel: () => void,
+  ): Promise<void> {
+    let failures = 0;
+    try {
+      while (Date.now() < expiresAt && isCurrent()) {
+        let result;
+        try {
+          result = await this.worker.getResult(device, request.requestId, controller.signal);
+          failures = 0;
+        } catch {
+          failures += 1;
+          if (failures >= maximumPollFailures) {
+            return;
+          }
+          if (!(await delayUntilNextPoll(controller.signal))) {
+            return;
+          }
+          continue;
+        }
+        if (result.status === "pending") {
+          if (!(await delayUntilNextPoll(controller.signal))) {
+            return;
+          }
+          continue;
+        }
+        if (result.status === "denied") {
+          finish(false);
+          return;
+        }
+        if (result.status === "expired" || result.status === "cancelled") {
+          return;
+        }
+        if (result.status === "answered" && result.assertion != null) {
+          const signCount = verifySshApprovalAssertion(
+            result.assertion,
+            credential,
+            request.challenge,
+          );
+          await this.worker.saveCredential({ ...credential, signCount });
+          if (isCurrent()) {
+            finish(true);
+          }
+          return;
+        }
+        return;
+      }
+    } catch {
+      // A malformed result or a failed local verification ends remote approval only.
+      // The existing local approval panel remains available to make the decision.
+    } finally {
+      cancel();
     }
   }
 
@@ -240,4 +511,22 @@ export class SshRemoteApprovalService {
     pending.finish(decision.approved);
     res.writeHead(200, { "Content-Type": "application/json" }).end('{"answered":true}');
   }
+}
+
+function delayUntilNextPoll(signal: AbortSignal): Promise<boolean> {
+  if (signal.aborted) {
+    return Promise.resolve(false);
+  }
+  return new Promise((resolve) => {
+    const timeout = global.setTimeout(() => {
+      signal.removeEventListener("abort", abort);
+      resolve(true);
+    }, 1_000);
+    const abort = () => {
+      global.clearTimeout(timeout);
+      signal.removeEventListener("abort", abort);
+      resolve(false);
+    };
+    signal.addEventListener("abort", abort, { once: true });
+  });
 }
