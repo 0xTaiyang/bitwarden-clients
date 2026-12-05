@@ -47,7 +47,7 @@ function showResult(decision) {
   resultCopy.textContent = paired
     ? "Confirm the fingerprint on your Mac."
     : approved
-      ? "The SSH request is approved. You can close this page."
+      ? "Sent to your Mac. You can close this page."
       : "Your response was sent to your Mac.";
   actions.hidden = true;
   modeCopy.hidden = true;
