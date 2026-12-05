@@ -4,6 +4,10 @@ const statusText = document.querySelector("#status");
 const continueButton = document.querySelector("#approve");
 const denyButton = document.querySelector("#deny");
 const title = document.querySelector("#page-title");
+const actions = document.querySelector("#actions");
+const result = document.querySelector("#result");
+const resultTitle = document.querySelector("#result-title");
+const resultCopy = document.querySelector("#result-copy");
 
 let requestId = "";
 let token = "";
@@ -29,6 +33,29 @@ function decodeBase64Url(value) {
 function setStatus(message, isError = false) {
   statusText.textContent = message;
   statusText.dataset.error = String(isError);
+}
+
+function showResult(decision) {
+  const paired = decision === "paired";
+  const approved = decision === "approved";
+  document.body.dataset.result = paired ? "paired" : approved ? "approved" : "denied";
+  resultTitle.textContent = paired
+    ? "Passkey paired"
+    : approved
+      ? "Request approved"
+      : "Request denied";
+  resultCopy.textContent = paired
+    ? "Confirm the fingerprint on your Mac."
+    : approved
+      ? "The SSH request is approved. You can close this page."
+      : "Your response was sent to your Mac.";
+  actions.hidden = true;
+  modeCopy.hidden = true;
+  document.querySelector(".warning").hidden = true;
+  result.hidden = false;
+  statusText.hidden = true;
+  title.textContent = resultTitle.textContent;
+  document.title = `${resultTitle.textContent} · SSH approval`;
 }
 
 function setBusy(value) {
@@ -127,6 +154,7 @@ async function approve() {
         throw new Error("Passkey confirmation was not completed.");
       }
       await postAnswer({ registration, assertion: assertionFromCredential(assertionCredential) });
+      showResult("paired");
     } else {
       const publicKey = {
         challenge: decodeBase64Url(details.challenge),
@@ -144,11 +172,8 @@ async function approve() {
         throw new Error("Passkey approval was not completed.");
       }
       await postAnswer({ assertion: assertionFromCredential(credential) });
+      showResult("approved");
     }
-    title.textContent = "Request sent";
-    modeCopy.textContent = "Your response was sent to your Mac.";
-    setStatus("You can close this page.");
-    setBusy(true);
   } catch (error) {
     const message = error instanceof Error ? error.message : "The request could not be completed.";
     setStatus(message, true);
@@ -163,10 +188,7 @@ async function deny() {
   setBusy(true);
   try {
     await postAnswer({ decision: "deny" });
-    title.textContent = "Request denied";
-    modeCopy.textContent = "Your response was sent to your Mac.";
-    setStatus("You can close this page.");
-    setBusy(true);
+    showResult("denied");
   } catch (error) {
     const message = error instanceof Error ? error.message : "The request could not be completed.";
     setStatus(message, true);

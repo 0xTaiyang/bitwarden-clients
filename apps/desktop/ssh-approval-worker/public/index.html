@@ -10,18 +10,41 @@
   </head>
   <body>
     <main class="card" aria-labelledby="page-title">
-      <div class="brand-mark" aria-hidden="true">B</div>
-      <p class="eyebrow">Bitwarden SSH approval</p>
+      <header class="brand-row">
+        <div class="brand-mark" aria-hidden="true">B</div>
+        <p class="eyebrow">Bitwarden SSH approval</p>
+      </header>
       <h1 id="page-title">Review this request</h1>
       <p class="warning">
         This page does not show which app or SSH key is requesting approval. Approve only if you
         just started an SSH action on your Mac.
       </p>
       <p id="mode-copy" class="mode-copy">Checking the request…</p>
-      <div class="actions">
+      <div id="actions" class="actions">
         <button id="approve" type="button" disabled>Continue</button>
         <button id="deny" class="secondary" type="button" disabled>Deny</button>
       </div>
+      <section
+        id="result"
+        class="result"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        hidden
+      >
+        <div class="result-icon result-icon--approved" aria-hidden="true">
+          <svg viewBox="0 0 64 64" focusable="false">
+            <path d="m14 33 12 12 25-27" />
+          </svg>
+        </div>
+        <div class="result-icon result-icon--denied" aria-hidden="true">
+          <svg viewBox="0 0 64 64" focusable="false">
+            <path d="m19 19 26 26M45 19 19 45" />
+          </svg>
+        </div>
+        <h2 id="result-title">Approved</h2>
+        <p id="result-copy">Sent to your Mac.</p>
+      </section>
       <p id="status" class="status" role="status" aria-live="polite">
         Keep this page open until you finish.
       </p>
