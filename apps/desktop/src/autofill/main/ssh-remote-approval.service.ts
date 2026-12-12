@@ -1,5 +1,6 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer, IncomingMessage, Server, ServerResponse } from "node:http";
+import { hostname } from "node:os";
 
 import { net } from "electron";
 
@@ -49,8 +50,8 @@ export class SshRemoteApprovalService {
     try {
       await this.push(
         barkUrl,
-        "SSH approval requested",
-        "Tap to review and approve or deny on your Mac.",
+        `Approval request from ${this.machineName()}`,
+        "Tap to approve or deny.",
         `${this.origin}/#${token}`,
       );
     } catch {
@@ -65,10 +66,11 @@ export class SshRemoteApprovalService {
 
   async test(barkUrl: string): Promise<void> {
     await this.start();
+    const machine = this.machineName();
     await this.push(
       barkUrl,
-      "SSH approval connection test",
-      "Tap to check that your iPhone can reach this Mac through Surge Ponte.",
+      `Bark test from ${machine}`,
+      `Tap to check that your iPhone can reach ${machine}.`,
       `${this.origin}/`,
     );
   }
@@ -86,6 +88,11 @@ export class SshRemoteApprovalService {
       server.closeAllConnections();
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
+  }
+
+  /** Short name the phone can recognize, e.g. "taiyang-air" instead of "taiyang-air.local". */
+  private machineName(): string {
+    return hostname().replace(/\.local$/i, "") || "this Mac";
   }
 
   private async push(barkUrl: string, title: string, body: string, link: string): Promise<void> {

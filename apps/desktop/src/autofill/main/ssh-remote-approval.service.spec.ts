@@ -164,4 +164,19 @@ describe("SSH remote approval over Ponte", () => {
     await notify();
     expect(push).not.toHaveBeenCalled();
   });
+
+  it("names the requesting Mac without putting request details in the push", async () => {
+    await notify();
+    const payload = JSON.parse(push.mock.calls[0][1].body);
+    expect(payload.title).toMatch(/^Approval request from \S+$/);
+    expect(payload.body).toBe("Tap to approve or deny.");
+    expect(JSON.stringify(payload)).not.toContain("Test key use");
+  });
+
+  it("sends a short connection test notification", async () => {
+    await service.test("https://api.day.app/test-device-key");
+    const payload = JSON.parse(push.mock.calls[0][1].body);
+    expect(payload.title).toMatch(/^Bark test from \S+$/);
+    expect(payload.body).toMatch(/^Tap to check that your iPhone can reach /);
+  });
 });
