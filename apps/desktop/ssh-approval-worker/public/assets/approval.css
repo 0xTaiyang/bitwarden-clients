@@ -77,10 +77,24 @@ h1 {
 }
 
 .actions {
-  display: grid;
-  grid-template-columns: 1fr;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 10px;
   margin-top: 26px;
+}
+
+#approve {
+  flex: 0 1 10.5rem;
+  min-width: min(100%, 10.5rem);
+  padding-right: 8px;
+  padding-left: 8px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+button.secondary {
+  flex: 0 0 auto;
 }
 
 button {
@@ -113,7 +127,7 @@ button:disabled {
 }
 
 .status {
-  min-height: 24px;
+  min-height: 42px;
   margin: 18px 0 0;
   color: #555e6e;
   font-size: 14px;
@@ -155,12 +169,6 @@ button:disabled {
 
   .status[data-error="true"] {
     color: #ff9e91;
-  }
-}
-
-@media (min-width: 420px) {
-  .actions {
-    grid-template-columns: 1fr 0.58fr;
   }
 }
 
