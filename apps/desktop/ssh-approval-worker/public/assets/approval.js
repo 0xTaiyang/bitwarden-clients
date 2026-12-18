@@ -225,7 +225,7 @@ async function loadRequest() {
       details.mode === "pair"
         ? "Create and confirm a passkey for this SSH approval flow."
         : "A Mac is waiting for your passkey approval.";
-    continueButton.textContent = details.mode === "pair" ? "Pair passkey" : "Approve with passkey";
+    continueButton.textContent = details.mode === "pair" ? "Pair passkey" : "Approve";
     setBusy(false);
   } catch (error) {
     const message = error instanceof Error ? error.message : "The request could not be loaded.";
